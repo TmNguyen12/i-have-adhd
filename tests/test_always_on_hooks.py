@@ -24,22 +24,6 @@ class AlwaysOnHookTest(unittest.TestCase):
         runtimes = []
         if node := shutil.which("node"):
             runtimes.append(("node", [node, self.plugin_root / "hooks" / "always-on.mjs"]))
-        if sh := shutil.which("sh"):
-            runtimes.append(("sh", [sh, self.plugin_root / "hooks" / "always-on.sh"]))
-        if powershell := shutil.which("pwsh") or shutil.which("powershell"):
-            runtimes.append(
-                (
-                    "powershell",
-                    [
-                        powershell,
-                        "-NoProfile",
-                        "-ExecutionPolicy",
-                        "Bypass",
-                        "-File",
-                        self.plugin_root / "hooks" / "always-on.ps1",
-                    ],
-                )
-            )
         return runtimes
 
     def run_hook(self, command):
@@ -206,22 +190,6 @@ class AlwaysOnHookTest(unittest.TestCase):
         runtimes = []
         if node := shutil.which("node"):
             runtimes.append(("node", [node, plugin_root / "hooks" / "always-on.mjs"]))
-        if sh := shutil.which("sh"):
-            runtimes.append(("sh", [sh, plugin_root / "hooks" / "always-on.sh"]))
-        if powershell := shutil.which("pwsh") or shutil.which("powershell"):
-            runtimes.append(
-                (
-                    "powershell",
-                    [
-                        powershell,
-                        "-NoProfile",
-                        "-ExecutionPolicy",
-                        "Bypass",
-                        "-File",
-                        plugin_root / "hooks" / "always-on.ps1",
-                    ],
-                )
-            )
         return runtimes
 
     def test_runtimes_resolve_config_dir_from_plugin_cache_when_env_scrubbed(self):
@@ -275,9 +243,6 @@ class AlwaysOnHookTest(unittest.TestCase):
         env["USERPROFILE"] = str(fake_home)
 
         for name, command in self._runtimes_for(cached_root):
-            if name == "powershell":
-                # PowerShell resolves UserProfile via the OS profile API rather than $env:USERPROFILE.
-                continue
             with self.subTest(runtime=name):
                 result = subprocess.run(
                     [str(part) for part in command],
@@ -308,8 +273,6 @@ class AlwaysOnHookTest(unittest.TestCase):
         env["USERPROFILE"] = str(fake_home)
 
         for name, command in self._runtimes_for(cached_root):
-            if name == "powershell":
-                continue
             with self.subTest(runtime=name):
                 result = subprocess.run(
                     [str(part) for part in command],
@@ -321,34 +284,6 @@ class AlwaysOnHookTest(unittest.TestCase):
                 self.assertEqual(0, result.returncode, result.stderr)
                 self.assertEqual("", result.stderr)
                 self.assertEqual("", result.stdout)
-
-    def test_copilot_ignores_claude_cache_parent_flag(self):
-        node = shutil.which("node")
-        if not node:
-            self.skipTest("node is not available")
-        custom_config = Path(self.temp_dir.name) / "custom claude"
-        cached_root = self._install_cached_plugin(custom_config)
-        (custom_config / ".i-have-adhd-always").touch()
-        copilot_home = Path(self.temp_dir.name) / "copilot home"
-        copilot_home.mkdir()
-
-        env = os.environ.copy()
-        env.pop("CLAUDE_CONFIG_DIR", None)
-        env.pop("PLUGIN_ROOT", None)
-        env.pop("CLAUDE_PLUGIN_ROOT", None)
-        env["I_HAVE_ADHD_CLIENT"] = "copilot"
-        env["COPILOT_HOME"] = str(copilot_home)
-
-        result = subprocess.run(
-            [node, str(cached_root / "hooks" / "always-on.mjs")],
-            check=False,
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertEqual("", result.stderr)
-        self.assertEqual("", result.stdout)
 
     def test_runtimes_emit_the_body_as_utf8(self):
         # The ruleset is injected verbatim into every response, so a runtime

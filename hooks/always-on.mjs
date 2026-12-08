@@ -1,8 +1,7 @@
 // SessionStart hook: injects the full i-have-adhd ruleset when the user has
 // opted in by creating a .i-have-adhd-always flag. Claude Code and Codex
-// look in $CLAUDE_CONFIG_DIR (default ~/.claude); Copilot sessions (VS Code,
-// Copilot CLI) pass I_HAVE_ADHD_CLIENT=copilot and look in $COPILOT_HOME
-// (default ~/.copilot). When CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1 strips
+// look in $CLAUDE_CONFIG_DIR (default ~/.claude). When
+// CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1 strips
 // CLAUDE_CONFIG_DIR in Claude Code, fall back to the parent directory of
 // /plugins/cache/ before ~/.claude. Never blocks session start: any failure
 // exits 0.
@@ -10,8 +9,7 @@
 // Runs under Node so it works on macOS, Linux, and Windows. The shared
 // launcher of each harness starts this module from the plugin-root
 // environment rather than relying on platform-specific shell expansion for
-// the script path. Native sh and PowerShell implementations remain available
-// as fallbacks.
+// the script path.
 
 import fs from "node:fs";
 import os from "node:os";
@@ -19,12 +17,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 function resolveFlagPath(scriptDir) {
-  if (process.env.I_HAVE_ADHD_CLIENT === "copilot") {
-    const copilotDir =
-      process.env.COPILOT_HOME || path.join(os.homedir(), ".copilot");
-    return path.join(copilotDir, ".i-have-adhd-always");
-  }
-
   if (process.env.CLAUDE_CONFIG_DIR) {
     return path.join(process.env.CLAUDE_CONFIG_DIR, ".i-have-adhd-always");
   }
@@ -71,14 +63,7 @@ try {
     '"stop adhd mode" turns it off for this session; ' +
     `delete ${flagPath} to turn always-on off for good.\n\n${body}\n`;
 
-  // Copilot only consumes a JSON object with additionalContext from a
-  // sessionStart hook and ignores plain stdout; Claude Code and Codex take the
-  // plain text as context.
-  process.stdout.write(
-    process.env.I_HAVE_ADHD_CLIENT === "copilot"
-      ? `${JSON.stringify({ additionalContext: text })}\n`
-      : text,
-  );
+  process.stdout.write(text);
 } catch {
   // Never block session start.
   process.exit(0);
